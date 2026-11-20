@@ -40,6 +40,9 @@ fr mesure en cours
 en lost
 fr perdue
 
+en Move the bar: to an edge, over the screen, or out of the window
+fr Déplacer la barre : vers un bord, sur l'écran, ou hors de la fenêtre
+
 en the service ended the session with no fault
 fr le service a fermé la session sans faute
 

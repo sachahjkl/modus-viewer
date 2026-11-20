@@ -11,7 +11,9 @@ file is the interface that replaced it, in the look of the other programs of the
   The viewer draws nothing in its own colours: each surface is a box of the toolkit with its role.
 - **The bar is a plate** (`.Plate`): the raised panel of the finish, with the radius of a control (`shape_of(.Control)`),
   its face the theme's "card background", as the find bar of the toolkit. Its buttons are the toolkit's, small; the
-  indicator is a lamp of the finish (`machined_lamp`); the handle is two grooves (`machined_groove`).
+  indicator is a lamp of the finish (`machined_lamp`); the handle is the grip of the
+  toolkit's icons (`lucide.GRIP_VERTICAL`, `GRIP_HORIZONTAL` in a column), faint, with its tooltip. Two grooves were
+  the first form: at the size of a bar, they read as a line, not as a grip.
 - **Colours are tokens of the theme**, never names of hues: the lamp is `hue_green` under 50 ms of round trip,
   `hue_yellow` from 50 ms, `hue_red` when the connection is lost, `faint text` before the first sample. (The first bar
   asked for "green", which no theme names: the toolkit drew its colour of a missing name, magenta.)

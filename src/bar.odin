@@ -217,20 +217,30 @@ lamp_draw :: proc(box: ^ui.Box, user: rawptr, dc: ^draw.Context) {
 	ui.machined_lamp(dc, (r.min + r.max) / 2, r.max.x - r.min.x, app.dot_color)
 }
 
-// handle_build is the handle: two grooves of the finish. Pressed, the bar follows the pointer; released, it docks to the
+// handle_build is the handle: the grip icon, faint. Pressed, the bar follows the pointer; released, it docks to the
 // nearest edge within the snap distance, floats where it is, or goes solo when the pointer left the screen.
 @(private = "file")
 handle_build :: proc(app: ^App, vertical: bool) {
 	em := ui.font_size()
+	// The grip of the toolkit's icons: six dots, the form that a person reads as "this moves".
+	glyph := vertical ? lucide.GRIP_HORIZONTAL : lucide.GRIP_VERTICAL
+	side := math.round(em * 1.6)
 	if vertical {
-		ui.next({width = ui.fill(), height = ui.px(math.round(em * 1.2))})
+		ui.next({width = ui.fill(), height = ui.px(side), font = ui.lucide_icons(), font_size = math.round(em * 1.15), text_align = .Center, text_pad = 0})
 	} else {
-		ui.next({width = ui.px(math.round(em * 1.2)), height = ui.pct(1)})
+		ui.next({width = ui.px(side), height = ui.pct(1), font = ui.lucide_icons(), font_size = math.round(em * 1.15), text_align = .Center, text_pad = 0})
 	}
-	handle := ui.build_box({.Clickable, .Draw_Hot_Effects}, "###bar_handle")
-	handle.custom, handle.custom_user = handle_draw, rawptr(uintptr(vertical ? 1 : 0))
+	handle: ^ui.Box
+	if ui.tags("faint") {
+		handle = ui.build_box({.Clickable, .Draw_Hot_Effects, .Draw_Text, .No_Text_Trunc}, fmt.tprintf("%s###bar_handle", glyph))
+	}
 	handle.cursor = app.bar.dragging ? .Grabbing : .Grab
 	signal := ui.signal(handle)
+	if !app.bar.dragging && ui.hovered_for(signal) {
+		if ui.tooltip() {
+			ui.tooltip_text(i18n.tr("Move the bar: to an edge, over the screen, or out of the window"))
+		}
+	}
 	if signal.pressed && !app.bar.dragging {
 		app.bar.dragging = true
 		app.bar.drag_origin = app.bar.rect.min
@@ -253,20 +263,6 @@ handle_build :: proc(app: ^App, vertical: bool) {
 	gap := math.round(em * BAR_GAP_EM)
 	place := layout.bar_drop(app.bar.drag_at, app.bar.drag_pointer, app.area, horizontal_length, horizontal_thickness, vertical_length, gap, math.round(em * BAR_SNAP_EM), app.bar.drag_before)
 	bar_place_keep(app, place)
-}
-
-handle_draw :: proc(box: ^ui.Box, user: rawptr, dc: ^draw.Context) {
-	vertical := uintptr(user) == 1
-	r := box.rect
-	middle := (r.min + r.max) / 2
-	reach := min(r.max.x - r.min.x, r.max.y - r.min.y) * 0.3
-	if vertical {
-		ui.machined_groove(dc, {middle.x - reach * 2, middle.y - 2}, {middle.x + reach * 2, middle.y - 2})
-		ui.machined_groove(dc, {middle.x - reach * 2, middle.y + 2}, {middle.x + reach * 2, middle.y + 2})
-	} else {
-		ui.machined_groove(dc, {middle.x - 2, middle.y - reach * 2}, {middle.x - 2, middle.y + reach * 2}, vertical = true)
-		ui.machined_groove(dc, {middle.x + 2, middle.y - reach * 2}, {middle.x + 2, middle.y + reach * 2}, vertical = true)
-	}
 }
 
 // snap_mark_build marks the edge that the drop would dock on: a line of the accent along it.
