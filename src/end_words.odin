@@ -17,6 +17,8 @@ MACHINE_CODE_WORDS := [protocol.Display_Error]string {
 	.Revoked           = i18n.later("the grant of this viewer key ended: a principal revoked it, its session was locked, or another session came in front"),
 	.Out_Of_Order      = i18n.later("this viewer took a viewer frame that was not in flight"),
 	.Timeout           = i18n.later("this viewer did not take a viewer frame in its bound"),
+	.Screen_Not_Held   = i18n.later("the service cannot hold the screen of the machine"),
+	.Other_Format      = i18n.later("this viewer speaks another version of the protocol than the machine; update the viewer or the machine"),
 }
 
 // Why the session refused a record of the machine.
@@ -34,6 +36,8 @@ REFUSAL_WORDS := [session.Refusal]string {
 	.Frame_End_Outside_Frame     = i18n.later("the end of a viewer frame came outside a viewer frame"),
 	.Frame_End_Other_Serial      = i18n.later("the end of a viewer frame named another viewer frame"),
 	.Frame_End_Before_Last_Piece = i18n.later("a viewer frame ended before its last screen piece"),
+	.Record_Before_Service_Start = i18n.later("a record came before the start record of the machine"),
+	.Service_Start_Twice         = i18n.later("the start record of the machine came twice"),
 }
 
 // end_sentence says how a connection ended, with its code, in one sentence. The words of the contract (the name of a

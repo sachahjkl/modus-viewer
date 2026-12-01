@@ -9,6 +9,7 @@ it; the host tests drive it with no socket.
 One enum, `Phase`, holds where the session is. Each record moves it by one rule.
 
 ```
+Before_Service_Start --Service_Start--> Before_Screen_Size
 Before_Screen_Size --Screen_Size--> Between_Frames --Viewer_Frame_Start--> In_Frame
                                          ^  |                                 |
                                          |  +--Screen_Size, Pointer_Place     |
@@ -16,6 +17,11 @@ Before_Screen_Size --Screen_Size--> Between_Frames --Viewer_Frame_Start--> In_Fr
 any phase --a refused record--> Refused (the last phase)
 ```
 
+- The first record of the machine is `Service_Start` (protocol version 4). The border of the contract checks its format
+  header (`MODRDISP` and the version of this build): a machine of another version is refused with the problem
+  `Other_Format`, before any record of the screen. A record before it, and a second one, are refused.
+- `Pointer_Shape`, `Pointer_Picture`, `Pointer_Warp` and `Screen_Size_Refused` cross the border and change nothing yet:
+  the viewer draws the pointer of the machine from `Pointer_Place`, and asks no size.
 - `Screen_Size` in `In_Frame` is refused: a frame shows one moment of one screen.
 - A second `Screen_Size` between frames is a new size (the screen of memory of a later layer). The session takes it,
   and the next frame must be the whole screen. The session does not check that: the service owes it.
@@ -48,7 +54,8 @@ gives the session more bytes. The next `Viewer_Frame_Start` clears it.
 
 ## The write
 
-The session holds the bytes that the viewer writes, in order: `Session_Start` first, then `Viewer_Frame_Taken` of each
+The session holds the bytes that the viewer writes, in order: `Session_Start` first, with the format header of the
+protocol (`protocol.session_start_body`), then `Viewer_Frame_Taken` of each
 whole frame, the keys and the pointer records.
 
 - `Viewer_Frame_Taken` always has room. A key or a pointer is refused when it would take the room of the next one.

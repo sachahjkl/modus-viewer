@@ -90,7 +90,7 @@
         nativeBuildInputs = [odin];
       } ''
         export HOME="$TMPDIR"
-        odin test ${./src/session} -collection:modus=${modus}/src/library -vet -out:"$TMPDIR/session_tests"
+        odin test ${./src/session} -collection:modus=${modus}/src/library/modus -vet -out:"$TMPDIR/session_tests"
         odin test ${./src/layout} -vet -out:"$TMPDIR/layout_tests"
         touch $out
       '';

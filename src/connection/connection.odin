@@ -10,9 +10,9 @@ import "core:thread"
 import "core:time"
 import "modus:contract/errors"
 import protocol "modus:contract/remote_display"
-import primitives "modus:private/cryptography/cryptography_primitives"
-import "modus:support/quic"
-import "modus:support/random"
+import primitives "modus:cryptography_primitives"
+import "modus:quic"
+import "modus:random"
 import "../session"
 
 // The port of the service when the address names none.
@@ -163,7 +163,8 @@ public_key_of :: proc(private_key: [32]u8) -> (public_key: [32]u8, ok: bool) {
 	secret := string(private[:])
 	result := public_key[:]
 	error: errors.Error_Record
-	ok = primitives.ed25519_public_key(&secret, &result, &error) >= 0
+	outcome, _ := primitives.ed25519_public_key(&secret, &result, &error)
+	ok = outcome == .Succeeded
 	erase_secret_bytes(&private, size_of(private))
 	return public_key, ok
 }

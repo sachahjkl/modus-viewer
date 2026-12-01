@@ -80,7 +80,7 @@ main :: proc() {
 		fmt.eprintfln("viewertool: %s is empty: run `nix develop` first, or set it to the root of a modus checkout", MODUS_SOURCE_VARIABLE)
 		os.exit(2)
 	}
-	modus_collection[0] = {"modus", fmt.aprintf("%s/src/library", modus)}
+	modus_collection[0] = {"modus", fmt.aprintf("%s/src/library/modus", modus)}
 	if modus != "" {
 		_ = os.set_env(NASM_OPTIONS_VARIABLE, fmt.tprintf("-i%s/", modus))
 	}

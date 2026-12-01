@@ -3,6 +3,7 @@ package session
 import "base:intrinsics"
 import "core:strings"
 import "core:testing"
+import "modus:contract/format_header"
 import protocol "modus:contract/remote_display"
 
 // The tests give the session what the machine must not send first, and check the refusal: its phase, its reason, and
@@ -66,10 +67,18 @@ frame_start_bytes :: proc(serial: u64, count: u32, bytes: u64) -> []u8 {
 	return record_bytes(.Viewer_Frame_Start, protocol.Viewer_Frame_Start_Body{serial = serial, screen_piece_count = count, bytes = bytes})
 }
 
+// A session that took the Service_Start of the machine: the first record of each test session.
+@(private = "file")
+session_started :: proc(t: ^testing.T, s: ^Session, input: bool) {
+	session_init(s, input)
+	testing.expect_value(t, feed(s, record_bytes(.Service_Start, protocol.session_start_body())), Outcome.Taken)
+}
+
 // A session with a screen of width x height, between frames.
 @(private = "file")
 session_with_screen :: proc(t: ^testing.T, s: ^Session, width, height: u32, input := false) {
 	session_init(s, input)
+	testing.expect_value(t, feed(s, record_bytes(.Service_Start, protocol.session_start_body())), Outcome.Taken)
 	testing.expect_value(t, feed(s, record_bytes(.Screen_Size, protocol.Screen_Size_Body{width, height})), Outcome.Screen_Size)
 }
 
@@ -87,38 +96,38 @@ expect_refused :: proc(t: ^testing.T, s: ^Session, refusal: Refusal, problem := 
 a_header_is_refused_before_its_body :: proc(t: ^testing.T) {
 	s: Session
 	// A Screen_Piece one byte past the bound of the direction.
-	session_init(&s, false)
+	session_started(t, &s, false)
 	testing.expect_value(t, feed(&s, header_bytes(u32(protocol.Record_Kind.Screen_Piece), protocol.SERVICE_BODY_LIMIT + 1)), Outcome.Refused)
 	expect_refused(t, &s, .Record, .Past_Bound)
 	session_destroy(&s)
 	// The largest length word.
-	session_init(&s, false)
+	session_started(t, &s, false)
 	testing.expect_value(t, feed(&s, header_bytes(u32(protocol.Record_Kind.Screen_Size), max(u32))), Outcome.Refused)
 	expect_refused(t, &s, .Record, .Past_Bound)
 	session_destroy(&s)
 	// The words that name no kind: 0, the word between the two directions, the largest word.
-	for word in ([]u32{0, u32(protocol.Record_Kind.Pointer_Place) + 1, u32(protocol.Record_Kind.Viewer_Frame_Taken) - 1, max(u32)}) {
-		session_init(&s, false)
+	for word in ([]u32{0, u32(protocol.Record_Kind.Service_Start) + 1, u32(protocol.Record_Kind.Viewer_Frame_Taken) - 1, max(u32)}) {
+		session_started(t, &s, false)
 		testing.expect_value(t, feed(&s, header_bytes(word, 8)), Outcome.Refused)
 		expect_refused(t, &s, .Record, .Unknown_Kind)
 		session_destroy(&s)
 	}
 	// Each kind of the viewer direction.
 	for kind in ([]protocol.Record_Kind{.Viewer_Frame_Taken, .Screen_Piece_Request, .Key, .Pointer, .Session_Start}) {
-		session_init(&s, false)
+		session_started(t, &s, false)
 		testing.expect_value(t, feed(&s, header_bytes(u32(kind), protocol.BODY_SIZES[kind])), Outcome.Refused)
 		expect_refused(t, &s, .Record, .Wrong_Direction)
 		session_destroy(&s)
 	}
 	// A length one short and one past the length of its kind.
 	for length in ([]u32{0, size_of(protocol.Screen_Size_Body) - 1, size_of(protocol.Screen_Size_Body) + 1}) {
-		session_init(&s, false)
+		session_started(t, &s, false)
 		testing.expect_value(t, feed(&s, header_bytes(u32(protocol.Record_Kind.Screen_Size), length)), Outcome.Refused)
 		expect_refused(t, &s, .Record, .Wrong_Length)
 		session_destroy(&s)
 	}
 	// A screen piece shorter than its own header.
-	session_init(&s, false)
+	session_started(t, &s, false)
 	testing.expect_value(t, feed(&s, header_bytes(u32(protocol.Record_Kind.Screen_Piece), size_of(protocol.Screen_Piece_Header) - 1)), Outcome.Refused)
 	expect_refused(t, &s, .Record, .Wrong_Length)
 	session_destroy(&s)
@@ -128,7 +137,7 @@ a_header_is_refused_before_its_body :: proc(t: ^testing.T) {
 @(test)
 the_space_ends_at_the_end_of_the_record :: proc(t: ^testing.T) {
 	s: Session
-	session_init(&s, false)
+	session_started(t, &s, false)
 	defer session_destroy(&s)
 	testing.expect_value(t, len(session_receive_space(&s)), HEADER)
 	bytes := record_bytes(.Screen_Size, protocol.Screen_Size_Body{4, 2})
@@ -163,7 +172,7 @@ a_screen_size_past_its_limit_is_refused :: proc(t: ^testing.T) {
 	s: Session
 	cases := [?]protocol.Screen_Size_Body{{0, 1}, {1, 0}, {protocol.SCREEN_WIDTH_LIMIT + 1, 1}, {1, protocol.SCREEN_HEIGHT_LIMIT + 1}, {max(u32), max(u32)}}
 	for size in cases {
-		session_init(&s, false)
+		session_started(t, &s, false)
 		testing.expect_value(t, feed(&s, record_bytes(.Screen_Size, size)), Outcome.Refused)
 		expect_refused(t, &s, .Record, .Outside_Screen)
 		session_destroy(&s)
@@ -178,12 +187,12 @@ a_screen_size_past_its_limit_is_refused :: proc(t: ^testing.T) {
 the_order_of_the_frames_is_checked :: proc(t: ^testing.T) {
 	s: Session
 	// A frame before the size of the screen.
-	session_init(&s, false)
+	session_started(t, &s, false)
 	testing.expect_value(t, feed(&s, frame_start_bytes(1, 0, 0)), Outcome.Refused)
 	expect_refused(t, &s, .Frame_Before_Screen_Size)
 	session_destroy(&s)
 	// A pointer before the size of the screen: no place is inside a screen of zero pixels.
-	session_init(&s, false)
+	session_started(t, &s, false)
 	testing.expect_value(t, feed(&s, record_bytes(.Pointer_Place, protocol.Pointer_Place_Body{})), Outcome.Refused)
 	expect_refused(t, &s, .Record, .Outside_Screen)
 	session_destroy(&s)
@@ -262,7 +271,7 @@ a_screen_piece_past_its_frame_is_refused :: proc(t: ^testing.T) {
 	session_destroy(&s)
 	// One column past the largest piece.
 	session_with_screen(t, &s, 256, 64)
-	testing.expect_value(t, feed(&s, frame_start_bytes(1, 1, protocol.VIEWER_FRAME_BYTES_LIMIT)), Outcome.Taken)
+	testing.expect_value(t, feed(&s, frame_start_bytes(1, 1, protocol.viewer_frame_bytes_limit(s.screen))), Outcome.Taken)
 	wide := make([]u8, HEADER + size_of(protocol.Screen_Piece_Header) + 4, context.temp_allocator)
 	copy(wide, record_bytes(.Screen_Piece, protocol.Screen_Piece_Header{width = protocol.SCREEN_PIECE_WIDTH + 1, height = 1, coded_length = 4}))
 	intrinsics.unaligned_store((^u32)(&wide[4]), u32(size_of(protocol.Screen_Piece_Header) + 4))
@@ -287,7 +296,7 @@ the_damage_joins_the_pieces_of_a_rectangle :: proc(t: ^testing.T) {
 	s: Session
 	// Four pieces of 128 x 64, row after row: one rectangle.
 	session_with_screen(t, &s, 256, 128)
-	testing.expect_value(t, feed(&s, frame_start_bytes(1, 4, protocol.VIEWER_FRAME_BYTES_LIMIT)), Outcome.Taken)
+	testing.expect_value(t, feed(&s, frame_start_bytes(1, 4, protocol.viewer_frame_bytes_limit(s.screen))), Outcome.Taken)
 	for index in u32(0) ..< 4 {
 		testing.expect_value(t, feed(&s, piece_bytes((index % 2) * 128, (index / 2) * 64, 128, 64, 0x0012_3456)), Outcome.Taken)
 	}
@@ -298,7 +307,7 @@ the_damage_joins_the_pieces_of_a_rectangle :: proc(t: ^testing.T) {
 	// The capacity of rectangles that do not touch, then one more: one bounding rectangle.
 	session_with_screen(t, &s, 64, 64)
 	count := u32(DAMAGE_CAPACITY + 1)
-	testing.expect_value(t, feed(&s, frame_start_bytes(1, count, protocol.VIEWER_FRAME_BYTES_LIMIT)), Outcome.Taken)
+	testing.expect_value(t, feed(&s, frame_start_bytes(1, count, protocol.viewer_frame_bytes_limit(s.screen))), Outcome.Taken)
 	for index in u32(0) ..< count {
 		testing.expect_value(t, feed(&s, piece_bytes((index % 8) * 8, (index / 8) * 8 * 2, 1, 1, 0x0000_00FF)), Outcome.Taken)
 		if index == count - 2 {
@@ -315,7 +324,7 @@ the_damage_joins_the_pieces_of_a_rectangle :: proc(t: ^testing.T) {
 @(test)
 the_input_is_refused_at_the_border_of_the_viewer :: proc(t: ^testing.T) {
 	s: Session
-	start_bytes := len(record_bytes(.Session_Start, protocol.Session_Start_Body{version = protocol.PROTOCOL_VERSION}))
+	start_bytes := len(record_bytes(.Session_Start, protocol.session_start_body()))
 	// The input off.
 	session_with_screen(t, &s, 8, 8, input = false)
 	testing.expect_value(t, session_key(&s, {code = 0x1E, pressed = 1}), Input_Result.Input_Off)
@@ -323,7 +332,7 @@ the_input_is_refused_at_the_border_of_the_viewer :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(session_outgoing(&s)), start_bytes)
 	session_destroy(&s)
 	// A pointer before the size of the screen.
-	session_init(&s, true)
+	session_started(t, &s, true)
 	testing.expect_value(t, session_pointer(&s, {x = 0, y = 0}), Input_Result.Refused)
 	session_destroy(&s)
 	session_with_screen(t, &s, 8, 8, input = true)
@@ -401,7 +410,7 @@ a_full_buffer_keeps_the_room_of_the_take :: proc(t: ^testing.T) {
 @(test)
 a_whole_session_byte_by_byte :: proc(t: ^testing.T) {
 	s: Session
-	session_init(&s, false)
+	session_started(t, &s, false)
 	defer session_destroy(&s)
 	testing.expect_value(t, feed(&s, record_bytes(.Screen_Size, protocol.Screen_Size_Body{4, 2}), chunk = 1), Outcome.Screen_Size)
 	whole := piece_bytes(0, 0, 4, 2, 0x0011_2233)
@@ -426,7 +435,7 @@ a_whole_session_byte_by_byte :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.frames_whole, 2)
 	// What the viewer wrote: Session_Start, then the take of each frame, in order.
 	expected := append_bytes(append_bytes(
-		record_bytes(.Session_Start, protocol.Session_Start_Body{version = protocol.PROTOCOL_VERSION}),
+		record_bytes(.Session_Start, protocol.session_start_body()),
 		record_bytes(.Viewer_Frame_Taken, protocol.Viewer_Frame_Taken_Body{serial = 1})),
 		record_bytes(.Viewer_Frame_Taken, protocol.Viewer_Frame_Taken_Body{serial = 2}))
 	testing.expect_value(t, string(session_outgoing(&s)), string(expected))
@@ -444,4 +453,41 @@ a_code_of_the_machine_that_names_no_member_stays_a_word :: proc(t: ^testing.T) {
 		_, known := machine_code_of(word)
 		testing.expect(t, !known)
 	}
+}
+
+// The first record of the machine is its Service_Start: a record before it, a second one, and a Service_Start of each
+// case of the format header (the version 0, one before, one after, the largest u32, another magic) are refused; the
+// Service_Start of this version is taken last.
+@(test)
+the_service_start_comes_first_and_names_this_version :: proc(t: ^testing.T) {
+	s: Session
+	session_init(&s, false)
+	testing.expect_value(t, feed(&s, record_bytes(.Screen_Size, protocol.Screen_Size_Body{4, 2})), Outcome.Refused)
+	expect_refused(t, &s, .Record_Before_Service_Start)
+	session_destroy(&s)
+
+	session_started(t, &s, false)
+	testing.expect_value(t, feed(&s, record_bytes(.Service_Start, protocol.session_start_body())), Outcome.Refused)
+	expect_refused(t, &s, .Service_Start_Twice)
+	session_destroy(&s)
+
+	for header_case in format_header.Header_Case {
+		if header_case == .Cut {
+			// A record has the length of its kind: a cut header is a wrong length, which the header test refuses.
+			continue
+		}
+		start := protocol.session_start_body()
+		bytes := transmute([size_of(format_header.Header)]u8)start.format
+		format_header.header_case_write(bytes[:], .Remote_Display_Session, header_case)
+		start.format = transmute(format_header.Header)bytes
+		session_init(&s, false)
+		testing.expectf(t, feed(&s, record_bytes(.Service_Start, start)) == .Refused, "%v: taken", header_case)
+		expect_refused(t, &s, .Record, .Other_Format)
+		session_destroy(&s)
+	}
+
+	session_started(t, &s, false)
+	testing.expect_value(t, s.phase, Phase.Before_Screen_Size)
+	testing.expect_value(t, feed(&s, record_bytes(.Screen_Size, protocol.Screen_Size_Body{4, 2})), Outcome.Screen_Size)
+	session_destroy(&s)
 }

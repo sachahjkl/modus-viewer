@@ -15,7 +15,7 @@ Every step is a command of `tools/viewertool`:
     odin run tools/viewertool -collection:gt=ext/gui_toolkit/src -out:build/viewertool -keep-executable -- <command>
 
 - `nix develop` first. The shell sets `MODUS_SOURCE` to the modus source that `flake.lock` pins. The tool gives
-  `-collection:modus=$MODUS_SOURCE/src/library` to each odin command. To build against another checkout of modus, set
+  `-collection:modus=$MODUS_SOURCE/src/library/modus` to each odin command. To build against another checkout of modus, set
   `MODUS_SOURCE` to its root.
 - `build [release|debug]` builds `build/modus-viewer`. `build.sh` and `build.bat` are its shortcuts. With no word, the
   build has no optimisation: use it while you iterate.

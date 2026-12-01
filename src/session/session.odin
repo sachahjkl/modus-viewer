@@ -9,6 +9,7 @@ import protocol "modus:contract/remote_display"
 
 // Where the session is. Each record of the machine moves it by one rule; a refusal is the last phase.
 Phase :: enum u8 {
+	Before_Service_Start, // No Service_Start yet: the first record of the machine names the version of its protocol.
 	Before_Screen_Size, // No Screen_Size yet: no frame, no screen piece, no pointer.
 	Between_Frames,     // A screen exists, and no viewer frame is in progress.
 	In_Frame,           // A Viewer_Frame_Start came, and its Viewer_Frame_End did not.
@@ -30,6 +31,8 @@ Refusal :: enum u8 {
 	Frame_End_Outside_Frame,     // A Viewer_Frame_End with no viewer frame in progress.
 	Frame_End_Other_Serial,      // A Viewer_Frame_End that names another viewer frame.
 	Frame_End_Before_Last_Piece, // A Viewer_Frame_End before the last screen piece of its count.
+	Record_Before_Service_Start, // A record of the machine before its Service_Start: the machine speaks no version that this viewer knows.
+	Service_Start_Twice,         // A second Service_Start.
 }
 
 
@@ -104,7 +107,7 @@ session_init :: proc(s: ^Session, input_allowed: bool, allocator := context.allo
 	s.piece_pixels = make([]u32, protocol.SCREEN_PIECE_PIXEL_LIMIT, allocator)
 	s.pixels = make([]u32, protocol.SCREEN_WIDTH_LIMIT * protocol.SCREEN_HEIGHT_LIMIT, allocator)
 	s.outgoing = make([]u8, OUTGOING_CAPACITY, allocator)
-	queued := outgoing_queue(s, .Session_Start, protocol.Session_Start_Body{version = protocol.PROTOCOL_VERSION}, 0)
+	queued := outgoing_queue(s, .Session_Start, protocol.session_start_body(), 0)
 	assert(queued, "an empty buffer holds Session_Start")
 }
 
@@ -189,10 +192,21 @@ refuse :: proc(s: ^Session, refusal: Refusal) -> Outcome {
 // record_take acts on one record that the border took.
 @(private = "file")
 record_take :: proc(s: ^Session, record: protocol.Service_Record, length: int) -> Outcome {
+	// The first record of the machine is its Service_Start, whose format header the border checked: a machine of
+	// another version is refused before any record of the screen.
+	if (record.kind == .Service_Start) != (s.phase == .Before_Service_Start) {
+		return refuse(s, s.phase == .Before_Service_Start ? .Record_Before_Service_Start : .Service_Start_Twice)
+	}
 	switch record.kind {
-	case .None, .Viewer_Frame_Taken, .Screen_Piece_Request, .Key, .Pointer, .Session_Start:
+	case .None, .Viewer_Frame_Taken, .Screen_Piece_Request, .Key, .Pointer, .Session_Start, .Screen_Size_Ask:
 		// The border takes a kind of this direction only.
 		return refuse_record(s, .Wrong_Direction)
+	case .Service_Start:
+		s.phase = .Before_Screen_Size
+		return .Taken
+	case .Pointer_Shape, .Pointer_Picture, .Pointer_Warp, .Screen_Size_Refused:
+		// The border checked them; this viewer draws the pointer of the machine from Pointer_Place, and asks no size.
+		return .Taken
 	case .Screen_Size:
 		if s.phase == .In_Frame {
 			return refuse(s, .Screen_Size_In_Frame)
@@ -209,7 +223,7 @@ record_take :: proc(s: ^Session, record: protocol.Service_Record, length: int) -
 	case .Viewer_Frame_Start:
 		start := record.viewer_frame_start
 		switch s.phase {
-		case .Before_Screen_Size:
+		case .Before_Service_Start, .Before_Screen_Size:
 			return refuse(s, .Frame_Before_Screen_Size)
 		case .In_Frame:
 			return refuse(s, .Frame_Start_In_Frame)

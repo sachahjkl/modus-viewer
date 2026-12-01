@@ -6,8 +6,13 @@ The viewer compiles packages of the modus repository into itself. It does not co
 
 - The flake has the input `modus`: the modus repository, with no flake of its own (`flake = false`). `flake.lock` pins
   its commit.
-- The development shell sets `MODUS_SOURCE` to that source. The tool gives `-collection:modus=$MODUS_SOURCE/src/library`
-  to each odin command, so the sources import `modus:contract/...` and `modus:support/...` as the system does.
+- The development shell sets `MODUS_SOURCE` to that source. The tool gives
+  `-collection:modus=$MODUS_SOURCE/src/library/modus` to each odin command, so the sources import `modus:contract/...`,
+  `modus:quic` and `modus:random` as the system does.
+- The sources of modus carry the build tag `modus` of the Odin of modus. The Odin of this flake does not know it, so a
+  build against a modus of now uses the compiler of the modus flake, with the `vendor` folder of this one, from the
+  root of the modus checkout: its host packages include their assembly by a path from that root. The pin of
+  `flake.lock` and the compiler of the flake must move to that modus together.
 - The package build of the flake sets the same variable.
 - To build against a local checkout of modus, set `MODUS_SOURCE` to its root. The tool stops with a sentence when the
   variable is empty.
@@ -18,9 +23,9 @@ The viewer compiles packages of the modus repository into itself. It does not co
 |---|---|
 | `modus:contract/remote_display` | The records, their borders and the screen piece coder |
 | `modus:contract/errors` | The error record of the QUIC calls |
-| `modus:support/quic` | QUIC with TLS 1.3, mutual, with raw public keys |
-| `modus:support/random` | The random generator of a QUIC connection |
-| `modus:private/cryptography/cryptography_primitives` | The cryptography module compiled for the host: the procedures of `quic.Cryptography` |
+| `modus:quic` | QUIC with TLS 1.3, mutual, with raw public keys |
+| `modus:random` | The random generator of a QUIC connection |
+| `modus:cryptography_primitives` | The cryptography module compiled for the host: the procedures of `quic.Cryptography` |
 
 ## What builds on a host
 
