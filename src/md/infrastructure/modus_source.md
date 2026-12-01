@@ -9,10 +9,12 @@ The viewer compiles packages of the modus repository into itself. It does not co
 - The development shell sets `MODUS_SOURCE` to that source. The tool gives
   `-collection:modus=$MODUS_SOURCE/src/library/modus` to each odin command, so the sources import `modus:contract/...`,
   `modus:quic` and `modus:random` as the system does.
-- The sources of modus carry the build tag `modus` of the Odin of modus. The Odin of this flake does not know it, so a
-  build against a modus of now uses the compiler of the modus flake, with the `vendor` folder of this one, from the
-  root of the modus checkout: its host packages include their assembly by a path from that root. The pin of
-  `flake.lock` and the compiler of the flake must move to that modus together.
+- The input names one commit of modus in its URL, so `nix flake update` never moves it alone.
+- The sources of modus carry the build tag `modus` of the fork of Odin that modus builds. The compiler of this flake
+  is that fork, at the commit that the `flake.nix` of modus pins, so the pin of modus and the compiler move together:
+  read the `odin` of the modus flake when the pin moves. It links the LLVM 18 of Nixpkgs, not the patched LLVM of
+  modus: that patch makes the kernel objects the same bytes twice, which no build of the viewer needs, and Nixpkgs
+  has its build in the binary cache.
 - The package build of the flake sets the same variable.
 - To build against a local checkout of modus, set `MODUS_SOURCE` to its root. The tool stops with a sentence when the
   variable is empty.

@@ -56,16 +56,17 @@
     "modus": {
       "flake": false,
       "locked": {
-        "lastModified": 1795149102,
-        "narHash": "sha256-9MI2PmULBYfv6vF9ZbCm889MS32y7XJW/LkBJYpodSQ=",
+        "lastModified": 1796162497,
+        "narHash": "sha256-Phlaj3TUQngkVK5WkExnNOLGkPWyfZbb4HET0bZwsg8=",
         "owner": "sachahjkl",
         "repo": "modus",
-        "rev": "6975238ad9185a7d4859dcd316ed04ca220ed26c",
+        "rev": "ef64efa482ceb5d5b4ca70ab61025855a5d73b9d",
         "type": "github"
       },
       "original": {
         "owner": "sachahjkl",
         "repo": "modus",
+        "rev": "ef64efa482ceb5d5b4ca70ab61025855a5d73b9d",
         "type": "github"
       }
     },

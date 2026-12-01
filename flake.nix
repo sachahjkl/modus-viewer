@@ -19,7 +19,7 @@
     # compiles them from here (src/md/infrastructure/modus_source.md). modus publishes no FlakeHub release, and the
     # viewer needs its source only, not its flake.
     modus = {
-      url = "github:sachahjkl/modus";
+      url = "github:sachahjkl/modus/ef64efa482ceb5d5b4ca70ab61025855a5d73b9d";
       flake = false;
     };
   };
@@ -40,28 +40,39 @@
       sha256 = "95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a";
     };
 
-    # The compiler of gui_toolkit (odin.version), with wgpu-native where vendor:wgpu looks for it.
-    odin = pkgs.stdenv.mkDerivation {
-      pname = "odin";
+    # The compiler of modus: its fork of Odin at the commit that the modus flake pins (odin.version names its release).
+    # The sources of modus carry the build tag `modus` of that fork, so the compiler moves with the pin of modus. It
+    # links the LLVM 18 of Nixpkgs: the patch of LLVM that modus adds makes its kernel objects the same bytes twice,
+    # which no build of the viewer needs. wgpu-native goes where vendor:wgpu looks for it.
+    odin = pkgs.odin.overrideAttrs (old: {
       version = "dev-2026-11a";
-      src = pkgs.fetchurl {
-        url = "https://github.com/odin-lang/Odin/releases/download/dev-2026-11a/odin-linux-amd64-dev-2026-11a.tar.gz";
-        sha256 = "65c9f6e97d6f8a30930e151f270ce5aeaa98fe8b2ba49fe067394e2af04f7618";
+      src = pkgs.fetchFromGitHub {
+        owner = "sachahjkl";
+        repo = "Odin";
+        rev = "746fb85303f7740eb4116af35a994712043fc0e1";
+        hash = "sha256-3a7GUKh1796AXH+Aw/VZg+CCZ1IflJW75VFe/LnyqS8=";
       };
-      nativeBuildInputs = [pkgs.makeWrapper pkgs.unzip];
-      dontBuild = true;
-      dontPatchELF = true;
+      # The changes are commits of the fork. The patches of Nixpkgs are for raylib and for Darwin.
+      patches = [];
+      postPatch = "patchShebangs --build build_odin.sh";
+      nativeBuildInputs = old.nativeBuildInputs ++ [pkgs.unzip];
+      # No vendor library is built: the viewer imports vendor:wgpu only, whose library is wgpu-native.
       installPhase = ''
-        mkdir -p $out/lib/odin $out/bin
-        cp -r . $out/lib/odin
-        dest=$out/lib/odin/vendor/wgpu/lib/wgpu-linux-x86_64-release
+        runHook preInstall
+        mkdir -p $out/bin $out/share
+        cp odin $out/bin/odin
+        cp -r base core vendor shared $out/share
+        dest=$out/share/vendor/wgpu/lib/wgpu-linux-x86_64-release
         mkdir -p $dest
         unzip -qo ${wgpu} -d $dest
         echo 29.0.1.1 > $dest/VERSION
         # nasm: the library of modus imports assembly for its host builds.
-        makeWrapper $out/lib/odin/odin $out/bin/odin --set-default ODIN_ROOT $out/lib/odin/ --prefix PATH : ${lib.makeBinPath [pkgs.clang pkgs.lld pkgs.nasm]}
+        wrapProgram $out/bin/odin \
+          --prefix PATH : ${lib.makeBinPath (with pkgs.llvmPackages_18; [bintools llvm clang lld] ++ [pkgs.nasm])} \
+          --set-default ODIN_ROOT $out/share
+        runHook postInstall
       '';
-    };
+    });
 
     # What the window opens with dlopen.
     runtime = with pkgs; [
